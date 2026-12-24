@@ -116,6 +116,7 @@ nav{background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none}
 button.link{background:none;color:var(--acc);min-height:36px}nav[hidden]{display:none}
 .code{font:600 20px ui-monospace,Menlo,monospace;text-align:center;background:var(--tint);border-radius:12px;padding:18px 8px;letter-spacing:.04em;overflow-wrap:anywhere;user-select:all}
 .lock .check{display:flex;gap:10px;align-items:center;color:var(--ink);margin:8px 0}.check input{width:22px;height:22px;min-height:0;margin:0;flex:none}button:disabled{opacity:.45}
+.cal button{min-width:0;padding-left:0;padding-right:0;overflow:visible}.card:has(.cal){padding-left:4px;padding-right:4px}.cal small{display:block;max-width:100%;font-size:8.5px;line-height:1.15;letter-spacing:-.02em;white-space:normal;overflow:visible;text-overflow:clip;font-variant-numeric:tabular-nums}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -140,7 +141,7 @@ const mName=m=>{const [y,x]=m.split("-").map(Number);return new Date(y,x-1,1).to
 const fmtD=d=>d.split("-").reverse().join("/");
 const nf=new Intl.NumberFormat("es-EC",{minimumFractionDigits:2,maximumFractionDigits:2});
 const money=c=>(c<0?"-":"")+"$"+nf.format(Math.abs(c)/100);
-const short=c=>Math.round(c/100).toString();
+const short=c=>nf.format(c/100);
 function parseAmt(s){
   s=String(s).replace(/[\s$]/g,"");
   if(!/^-?[\d.,]+$/.test(s))return NaN;
@@ -157,7 +158,7 @@ const blank=()=>({v:1,demo:false,backup:null,accounts:[{id:"a1",name:"Efectivo",
   cats:{in:["Sueldo","Honorarios","Otros ingresos"],out:["Vivienda","Comida","Transporte","Servicios","Salud","Educación","Ocio","Deudas","Otros"]},tx:[],plans:[],goals:[]});
 let storageOK=true,loadError=false,S=blank(),session=null,chain=Promise.resolve(),lockSel=null,lockNew=null,lockName="",lockMsg="",pendingCode=null;
 /* usuarios y cifrado */
-const UKEY=KEY+".users",ITER=600000,MINPASS=8,LOCK_MS=60000;
+const UKEY=KEY+".users",ITER=600000,MINPASS=8;
 const enc=new TextEncoder(),dec=new TextDecoder();
 const b64=b=>{const u=new Uint8Array(b);let t="";for(let i=0;i<u.length;i+=8192)t+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(t)};
 const unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
@@ -228,7 +229,7 @@ function renderCode(){
  $("#done").onchange=e=>{$("#go").disabled=!e.target.checked};
  $("#go").onclick=()=>{pendingCode=null;render()};
 }
-function lock(){if(!session)return;const d=$("#dlg");if(d.open)d.close();d.innerHTML="";session=null;S=blank();lockNew=null;pendingCode=null;render()}
+function lock(){if(!session)return;const d=$("#dlg");if(d.open)d.close();d.innerHTML="";forget();session=null;S=blank();lockNew=null;pendingCode=null;render()}
 function renderLock(){
  const u=users(),creating=lockNew??!u.length;
  $("#nav").innerHTML="";$("#nav").hidden=true;
@@ -355,7 +356,7 @@ moves(){const tx=S.tx.filter(t=>t.date.startsWith(month)).sort((a,b)=>b.date.loc
  else{const [y,m]=month.split("-").map(Number),off=(new Date(y,m-1,1).getDay()+6)%7,its=items(month);
   let c=["L","M","X","J","V","S","D"].map(d=>`<span class="mut">${d}</span>`).join("")+"<span></span>".repeat(off);
   for(let i=1;i<=dim(month);i++){const d=month+"-"+pad(i),ts=tx.filter(t=>t.date===d),a=sum(ts.filter(t=>t.type==="in"),t=>t.amount),b=sum(ts.filter(t=>t.type==="out"),t=>t.amount),p=its.some(x=>!x.tx&&x.date===d);
-   c+=`<button data-a="day" data-d="${d}" class="${day===d?"sel":d===today()?"today":""}">${i}${a?`<small class="in">+${short(a)}</small>`:""}${b?`<small class="out">−${short(b)}</small>`:""}${p?`<i class="dot"></i>`:""}</button>`}
+   c+=`<button data-a="day" data-d="${d}" class="${day===d?"sel":d===today()?"today":""}">${i}${a?`<small class="in">+${short(a).replace(",","<wbr>,")}</small>`:""}${b?`<small class="out">−${short(b).replace(",","<wbr>,")}</small>`:""}${p?`<i class="dot"></i>`:""}</button>`}
   const sel=day&&day.startsWith(month)?day:null;
   body=`<div class="card"><div class="cal">${c}</div></div><p class="mut">El punto marca un pago o cobro pendiente.</p>`+(sel?`<h2>${fmtD(sel)}</h2>`+list([...tx.filter(t=>t.date===sel).map(t=>txRow(t)),...its.filter(x=>!x.tx&&x.date===sel).map(x=>planRow(x))],h=>h,"Nada este día."):"")}
  return `${head("Movimientos")}${monthNav()}<div class="seg" style="margin:0 0 12px"><button data-a="list" class="${view==="list"?"on":""}">${icon("list")}Lista</button><button data-a="cal" class="${view==="cal"?"on":""}">${icon("cal")}Calendario</button></div>${body}`},
@@ -371,13 +372,25 @@ goals(){return `${head("Metas")}<p class="mut">Lo apartado sigue en tus cuentas,
  ${S.goals.length?S.goals.map(g=>{const n=need(g),pc=Math.min(100,g.target?g.saved/g.target*100:0);return `<div class="card"><div class="gh">${ring(pc)}<div><b>${icon(g.emergency?"shield":/viaje|vacac/i.test(g.name)?"plane":/casa|vivienda/i.test(g.name)?"house":/carro|auto|moto/i.test(g.name)?"car":"target")} ${esc(g.name)}</b><div><span class="n">${money(g.saved)}</span> <span class="mut">de ${money(g.target)}</span></div><div class="mut">${g.saved>=g.target?"¡Meta cumplida!":n?(n.late?`Fecha vencida: faltan ${money(n.amt)}`:`${money(n.amt)} al mes durante ${n.n} ${n.n===1?"mes":"meses"}`):"Sin fecha límite"}</div></div></div><div class="btns"><button class="s" data-a="add" data-id="${esc(g.id)}">${icon("swap")}Apartar o retirar</button><button class="s" data-a="goal" data-id="${esc(g.id)}">${icon("edit")}Editar</button></div></div>`}).join(""):`<div class="card mut">Aún no tienes metas.</div>`}
  <div class="btns"><button class="p wide" data-a="newgoal">${icon("plus")}Nueva meta</button>${S.goals.some(g=>g.emergency)?"":`<button class="wide" data-a="newemg">${icon("shield")}Crear fondo de emergencia</button>`}</div>`},
 set(){return `${head("Ajustes")}${h2("shield","Tu cuenta")}<div class="card"><b>${esc(session.name)}</b><div class="mut">Datos cifrados con tu contraseña. La app se bloquea al recargarla o tras 1 minuto en segundo plano.</div>
- <div class="btns"><button class="p wide" data-a="logout">Cerrar sesión</button><button class="wide" data-a="passwd">Cambiar contraseña</button><button class="wide" data-a="newcode">Crear nueva clave de recuperación</button><button class="d wide" data-a="deluser">Eliminar este usuario</button></div></div>${h2("sun","Apariencia")}<div class="sw">${[["auto","Automático","gear"],["light","Claro","sun"],["dark","Negro","moon"]].map(([k,n,ic])=>`<button data-a="mode" data-p="${k}" class="${mode===k?"on":""}">${icon(ic)}${n}</button>`).join("")}</div>
+ <div class="btns"><button class="p wide" data-a="logout">Cerrar sesión</button><p class="mut">La sesión queda abierta en este equipo hasta que toques «Cerrar sesión».</p><button class="wide" data-a="passwd">Cambiar contraseña</button><button class="wide" data-a="newcode">Crear nueva clave de recuperación</button><button class="d wide" data-a="deluser">Eliminar este usuario</button></div></div>${h2("sun","Apariencia")}<div class="sw">${[["auto","Automático","gear"],["light","Claro","sun"],["dark","Negro","moon"]].map(([k,n,ic])=>`<button data-a="mode" data-p="${k}" class="${mode===k?"on":""}">${icon(ic)}${n}</button>`).join("")}</div>
  ${h2("wallet","Cuentas")}${list(S.accounts,a=>`<div class="row" data-a="acc" data-id="${esc(a.id)}" role="button" tabindex="0">${av(/banco|cooperativa|ahorro/i.test(a.name)?"bank":/efectivo/i.test(a.name)?"money":"wallet")}<div class="t"><strong>${esc(a.name)}</strong><span class="mut">Saldo inicial ${money(a.initial)}</span></div>${icon("right")}</div>`,"")}<button class="wide" data-a="newacc">${icon("plus")}Añadir cuenta</button>
  ${h2("tag","Categorías")}${["out","in"].map(t=>`<div class="card"><b>${t==="out"?"Gastos":"Ingresos"}</b><div class="chips">${S.cats[t].map((c,i)=>`<button class="s" data-a="delcat" data-t="${t}" data-i="${i}">${icon(CI[c])} ${esc(c)} ✕</button>`).join("")}<button class="s" data-a="newcat" data-t="${t}">+ Añadir</button></div></div>`).join("")}
  ${h2("shield","Respaldo")}<div class="card">El respaldo sale cifrado con tu contraseña. El CSV para Excel no va cifrado.<br>Tus datos se guardan solo en este navegador. Sin respaldo, se pierden si borras sus datos o cambias de equipo.<div class="mut">Último respaldo: ${S.backup?fmtD(S.backup):"nunca"}</div>
  <div class="btns"><button class="p wide" data-a="export">${icon("save")}Guardar respaldo</button><button class="wide" data-a="import">${icon("restore")}Restaurar respaldo</button><button class="wide" data-a="csv">${icon("sheet")}Exportar CSV para Excel</button><button class="d wide" data-a="wipe">${icon("trash")}Borrar todo</button></div><input type="file" id="file" accept=".json,application/json" hidden></div>`}
 };
+const vault=(mode,fn)=>new Promise((ok,no)=>{const o=indexedDB.open(KEY,1);o.onupgradeneeded=()=>o.result.createObjectStore("s");o.onerror=()=>no(o.error);
+ o.onsuccess=()=>{const db=o.result,t=db.transaction("s",mode),r=fn(t.objectStore("s"));t.oncomplete=()=>{db.close();ok(r.result)};t.onerror=t.onabort=()=>{db.close();no(t.error)}}});
+let kept=null;
+function remember(){if(kept===session)return;kept=session;vault("readwrite",o=>o.put(session,"ses")).catch(()=>{})}
+function forget(){kept=null;vault("readwrite",o=>o.delete("ses")).catch(()=>{})}
+async function resume(){
+ try{const s=await Promise.race([vault("readonly",o=>o.get("ses")),new Promise(x=>setTimeout(x,2000))]);
+  if(s){const r=users().find(x=>x.id===s.id);
+   if(r&&r.salt===s.salt){const d=check(JSON.parse(await unseal(s.key,r)));if(!session){S=d;session=kept=s}}else forget()}}catch(e){}
+ render();
+}
 function render(){
+ if(session)remember();
  if(!session){document.documentElement.dataset.mode=mode==="auto"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):mode;renderLock();return}
  if(pendingCode){renderCode();return}
  $("#nav").hidden=false;
@@ -552,13 +565,10 @@ document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches('[r
 addEventListener("storage",async e=>{if(e.key!==UKEY)return;if(!session){render();return}
  const ses=session,r=users().find(x=>x.id===ses.id);if(!r||r.salt!==ses.salt){lock();return}
  try{const d=check(JSON.parse(await unseal(ses.key,r)));if(session===ses){S=d;if(!$("#dlg").open)render()}}catch(x){lock()}});
-let hiddenAt=0;
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{if(session)render()});
-document.addEventListener("visibilitychange",()=>{if(document.hidden){hiddenAt=Date.now();return}
- if(session&&hiddenAt&&Date.now()-hiddenAt>LOCK_MS)lock();else if(session&&!$("#dlg").open)render();hiddenAt=0});
-addEventListener("pageshow",e=>{if(e.persisted)lock()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&session&&!$("#dlg").open)render()});
 try{navigator.storage?.persist?.()}catch(e){}
-render();
+resume();
 </script>
 <script>if("serviceWorker" in navigator){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register("sw.js").then(r=>r.update());navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had&&!document.querySelector("#fab,#code,dialog[open]"))location.reload()})}</script>
 </body>
