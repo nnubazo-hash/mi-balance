@@ -155,7 +155,7 @@ function parseAmt(s){
 }
 const blank=()=>({v:1,demo:false,backup:null,accounts:[{id:"a1",name:"Efectivo",initial:0},{id:"a2",name:"Banco",initial:0}],
   cats:{in:["Sueldo","Honorarios","Otros ingresos"],out:["Vivienda","Comida","Transporte","Servicios","Salud","Educación","Ocio","Deudas","Otros"]},tx:[],plans:[],goals:[]});
-let storageOK=true,loadError=false,S=blank(),session=null,chain=Promise.resolve(),lockSel=null,lockNew=false,pendingCode=null;
+let storageOK=true,loadError=false,S=blank(),session=null,chain=Promise.resolve(),lockSel=null,lockNew=null,lockName="",lockMsg="",pendingCode=null;
 /* usuarios y cifrado */
 const UKEY=KEY+".users",ITER=600000,MINPASS=8,LOCK_MS=60000;
 const enc=new TextEncoder(),dec=new TextDecoder();
@@ -207,7 +207,7 @@ async function login(id,pass){
   else{data=(await openRec(r,pass)).data;const raw=newRaw(),c=await wrapCode(raw);code=c.code;
    ses={id:r.id,name:r.name,...await wrapPass(raw,pass),rsalt:c.rsalt,rwk:c.rwk,key:await dataKey(raw)}}
   S=data;session=ses;tab="home";if(code){await record();pendingCode=code}render()}
- catch(e){await new Promise(x=>setTimeout(x,1000));return "Contraseña incorrecta."}
+ catch(e){await new Promise(x=>setTimeout(x,1000));return "Usuario o contraseña incorrectos."}
 }
 async function recover(id,code,pass){
  const r=users().find(x=>x.id===id);if(!r?.rwk)return "Este usuario no tiene clave de recuperación.";
@@ -228,29 +228,43 @@ function renderCode(){
  $("#done").onchange=e=>{$("#go").disabled=!e.target.checked};
  $("#go").onclick=()=>{pendingCode=null;render()};
 }
-function lock(){if(!session)return;const d=$("#dlg");if(d.open)d.close();d.innerHTML="";session=null;S=blank();lockNew=false;pendingCode=null;render()}
+function lock(){if(!session)return;const d=$("#dlg");if(d.open)d.close();d.innerHTML="";session=null;S=blank();lockNew=null;pendingCode=null;render()}
 function renderLock(){
- const u=users(),creating=lockNew||!u.length;
- if(!u.some(x=>x.id===lockSel))lockSel=u[0]?.id??null;
+ const u=users(),creating=lockNew??!u.length;
  $("#nav").innerHTML="";$("#nav").hidden=true;
  if(!globalThis.crypto?.subtle){$("#app").innerHTML=`<div class="lock">${LOGO}<h1>Mi Balance</h1><p>Abre la app desde una dirección segura (https) para usar contraseñas.</p></div>`;return}
- const field=(n,l,type,ac)=>`<label>${l}<input name="${n}" type="${type}" autocomplete="${ac}" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="128"></label>`;
- $("#app").innerHTML=`<form class="lock" id="lockf" novalidate>${LOGO}<h1>${creating?"Crea tu usuario":"Inicia sesión"}</h1>
+ const field=(n,l,type,ac,val="")=>`<label>${l}<input name="${n}" type="${type}" autocomplete="${ac}" value="${esc(val)}" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="128"></label>`;
+ const tb=(id,l,on)=>`<button type="button" id="${id}" aria-pressed="${on}" class="${on?"on":""}">${l}</button>`;
+ $("#app").innerHTML=`<form class="lock" id="lockf" novalidate>${LOGO}<h1>Mi Balance</h1>
+ <div class="seg">${tb("tin","Iniciar sesión",!creating)}${tb("tnew","Crear usuario",creating)}</div>
  ${loadError?`<div class="banner">No se pudieron leer los datos guardados. No se ha sobrescrito nada.</div>`:""}
+ ${lockMsg?`<div class="banner" role="status">${esc(lockMsg)}</div>`:""}
  ${creating?field("user","Usuario","text","username")+field("pass","Contraseña (mínimo "+MINPASS+" caracteres)","password","new-password")+field("pass2","Repite la contraseña","password","new-password")+`<p class="note">Después te daremos una clave de recuperación por si olvidas la contraseña.</p>`
-   :`<label>Usuario<select name="id">${u.map(x=>`<option value="${esc(x.id)}" ${x.id===lockSel?"selected":""}>${esc(x.name)}</option>`).join("")}</select></label>`+field("pass","Contraseña","password","current-password")}
+   :(u.length?"":`<p class="note">En esta copia de la app todavía no hay usuarios. Crea uno o trae el tuyo desde un respaldo.</p>`)+field("user","Usuario","text","username",lockName)+field("pass","Contraseña","password","current-password")}
  <div class="err" id="lerr" role="alert"></div><button class="p wide" type="submit">${creating?"Crear usuario":"Entrar"}</button>
- ${creating?(u.length?`<button type="button" class="wide" id="back">Volver</button>`:""):`<button type="button" class="wide" id="nuevo">Crear otro usuario</button><button type="button" class="link" id="forgot">Olvidé mi contraseña</button>`}</form>`;
+ ${creating?"":`<button type="button" class="link" id="forgot">Olvidé mi contraseña</button>`}
+ <button type="button" class="link" id="bring">Traer mi usuario desde un respaldo</button><input type="file" id="bfile" accept=".json,application/json" hidden></form>`;
  const f=$("#lockf"),err=$("#lerr");
- if(!creating)f.elements.id.onchange=e=>{lockSel=e.target.value};
- f.onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(f)),btn=f.querySelector("[type=submit]");err.textContent="";let m;
-  if(creating){const n=v.user.trim();m=!n?"Escribe un usuario.":users().some(x=>x.name.toLowerCase()===n.toLowerCase())?"Ese usuario ya existe.":v.pass.length<MINPASS?"La contraseña necesita al menos "+MINPASS+" caracteres.":v.pass!==v.pass2?"Las contraseñas no coinciden.":null;
+ const byName=n=>users().find(x=>x.name.toLowerCase()===String(n).trim().toLowerCase());
+ $("#tin").onclick=()=>{lockNew=false;render()};
+ $("#tnew").onclick=()=>{lockNew=true;lockMsg="";render()};
+ f.onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(f)),btn=f.querySelector("[type=submit]");err.textContent="";let m;const n=v.user.trim();
+  if(creating){m=!n?"Escribe un usuario.":byName(n)?"Ese usuario ya existe.":v.pass.length<MINPASS?"La contraseña necesita al menos "+MINPASS+" caracteres.":v.pass!==v.pass2?"Las contraseñas no coinciden.":null;
    if(!m){btn.disabled=true;m=await createUser(n,v.pass)}}
-  else{if(!v.pass)m="Escribe tu contraseña.";else{btn.disabled=true;m=await login(v.id,v.pass)}}
-  if(m){btn.disabled=false;err.textContent=m}};
- $("#nuevo")&&($("#nuevo").onclick=()=>{lockNew=true;render()});
- $("#back")&&($("#back").onclick=()=>{lockNew=false;render()});
- $("#forgot")&&($("#forgot").onclick=()=>{const r=users().find(x=>x.id===lockSel),pw='type="password" maxlength="128" autocomplete="new-password"';
+  else{if(!n||!v.pass)m="Escribe tu usuario y tu contraseña.";else{btn.disabled=true;const r=byName(n);
+    if(r)m=await login(r.id,v.pass);else{await new Promise(x=>setTimeout(x,1000));m="Usuario o contraseña incorrectos."}}}
+  if(m){btn.disabled=false;err.textContent=m}else{lockName="";lockMsg=""}};
+ $("#bring").onclick=()=>{const i=$("#bfile");i.onchange=async()=>{
+   try{const j=JSON.parse(await i.files[0].text());
+    if(j.mibalance==="cifrado"){if(!isRec(j))throw 0;const{mibalance,...r}=j;
+     if(users().some(x=>x.id===r.id)||byName(r.name)){err.textContent="Ese usuario ya está en esta copia. Inicia sesión.";i.value="";return}
+     if(!putUsers([...users(),r])){err.textContent="Este navegador no permite guardar.";return}
+     lockNew=false;lockName=r.name;lockMsg="Usuario traído. Entra con la contraseña que tenías al guardar el respaldo."}
+    else{check(j);if(users().length||legacy()){err.textContent="Ese respaldo es antiguo: inicia sesión y usa Ajustes → Restaurar respaldo.";i.value="";return}
+     localStorage.setItem(KEY,JSON.stringify(j));lockNew=true;lockMsg="Datos leídos. Crea tu usuario y quedarán dentro de él, cifrados."}
+    render()}
+   catch(x){err.textContent="No es un respaldo de Mi Balance."}i.value=""};i.click()};
+ $("#forgot")&&($("#forgot").onclick=()=>{const r=byName(f.elements.user.value);if(!r){err.textContent="Escribe primero tu usuario. Si no existe aquí, tráelo desde un respaldo.";return}const pw='type="password" maxlength="128" autocomplete="new-password"';
   form("Recuperar acceso",`<p class="mut">Usuario: ${esc(r.name)}</p>`+F("Clave de recuperación",inp("code","",'autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"'))+F("Nueva contraseña",inp("p1","",pw))+F("Repite la nueva",inp("p2","",pw))+`<button type="button" class="link" id="delu">No tengo la clave</button>`,
    async v=>{if(v.p1.length<MINPASS)return "Usa al menos "+MINPASS+" caracteres.";if(v.p1!==v.p2)return "Las contraseñas no coinciden.";return await recover(r.id,v.code,v.p1)},null,"Recuperar mis datos");
   $("#delu").onclick=()=>form("Eliminar usuario",`<p>Sin la contraseña ni la clave de recuperación no se pueden leer los datos. Puedes eliminar <b>“${esc(r.name)}” y todo lo que contiene</b>.</p>`+F("Escribe ELIMINAR para confirmar",inp("ok","",'autocomplete="off"')),
@@ -546,6 +560,6 @@ addEventListener("pageshow",e=>{if(e.persisted)lock()});
 try{navigator.storage?.persist?.()}catch(e){}
 render();
 </script>
-<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script>
+<script>if("serviceWorker" in navigator){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register("sw.js").then(r=>r.update());navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had&&!document.querySelector("#fab,#code,dialog[open]"))location.reload()})}</script>
 </body>
 </html>
