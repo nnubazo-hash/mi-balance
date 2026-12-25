@@ -190,7 +190,7 @@ function putUsers(u){if(loadError)return false;try{localStorage.setItem(UKEY,JSO
 const legacy=()=>{try{return localStorage.getItem(KEY)}catch(e){return null}};
 function record(){const ses=session,text=JSON.stringify(S);
  return chain=chain.then(async()=>{const r={id:ses.id,name:ses.name,salt:ses.salt,it:ses.it,wk:ses.wk,rsalt:ses.rsalt,rwk:ses.rwk,...await seal(ses.key,text)};
-  const u=users(),i=u.findIndex(x=>x.id===ses.id);if(i<0)return r;u[i]=r;if(!putUsers(u)&&session===ses)render();return r}).catch(()=>{storageOK=false;render()})}
+  const u=users(),i=u.findIndex(x=>x.id===ses.id);if(i<0)return r;u[i]={...u[i],...r};if(!putUsers(u)&&session===ses)render();return r}).catch(()=>{storageOK=false;render()})}
 async function createUser(name,pass){
  let data=blank();const old=legacy();
  if(old&&!users().length){try{data=check(JSON.parse(old))}catch(e){loadError=true;return "Hay datos anteriores que no se pueden leer. No se ha cambiado nada."}}
@@ -229,9 +229,9 @@ function renderCode(){
  $("#done").onchange=e=>{$("#go").disabled=!e.target.checked};
  $("#go").onclick=()=>{pendingCode=null;render()};
 }
-function lock(){if(!session)return;const d=$("#dlg");if(d.open)d.close();d.innerHTML="";forget();session=null;S=blank();lockNew=null;pendingCode=null;render()}
+function lock(){if(!session)return;const d=$("#dlg");if(d.open)d.close();d.innerHTML="";forget();clearTimeout(syncTimer);session=null;S=blank();lockNew=null;pendingCode=null;render()}
 function renderLock(){
- const u=users(),creating=lockNew??!u.length;
+ const u=users(),creating=lockNew??(!CLOUD&&!u.length);
  $("#nav").innerHTML="";$("#nav").hidden=true;
  if(!globalThis.crypto?.subtle){$("#app").innerHTML=`<div class="lock">${LOGO}<h1>Mi Balance</h1><p>Abre la app desde una dirección segura (https) para usar contraseñas.</p></div>`;return}
  const field=(n,l,type,ac,val="")=>`<label>${l}<input name="${n}" type="${type}" autocomplete="${ac}" value="${esc(val)}" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="128"></label>`;
@@ -240,8 +240,8 @@ function renderLock(){
  <div class="seg">${tb("tin","Iniciar sesión",!creating)}${tb("tnew","Crear usuario",creating)}</div>
  ${loadError?`<div class="banner">No se pudieron leer los datos guardados. No se ha sobrescrito nada.</div>`:""}
  ${lockMsg?`<div class="banner" role="status">${esc(lockMsg)}</div>`:""}
- ${creating?field("user","Usuario","text","username")+field("pass","Contraseña (mínimo "+MINPASS+" caracteres)","password","new-password")+field("pass2","Repite la contraseña","password","new-password")+`<p class="note">Después te daremos una clave de recuperación por si olvidas la contraseña.</p>`
-   :(u.length?"":`<p class="note">En esta copia de la app todavía no hay usuarios. Crea uno o trae el tuyo desde un respaldo.</p>`)+field("user","Usuario","text","username",lockName)+field("pass","Contraseña","password","current-password")}
+ ${creating?field("user",CLOUD?"Correo":"Usuario",CLOUD?"email":"text","username")+field("pass","Contraseña (mínimo "+MINPASS+" caracteres)","password","new-password")+field("pass2","Repite la contraseña","password","new-password")+`<p class="note">Después te daremos una clave de recuperación por si olvidas la contraseña.</p>${CLOUD&&u.some(x=>!x.uid)?`<div class="banner">¿Ya tienes datos en este equipo? No crees otro usuario: inicia sesión y toca «Activar nube».</div>`:""}`
+   :(u.length?"":`<p class="note">${CLOUD?"Si ya creaste tu cuenta, entra con tu correo. Si no, toca «Crear usuario».":"En esta copia de la app todavía no hay usuarios. Crea uno o trae el tuyo desde un respaldo."}</p>`)+field("user",!CLOUD?"Usuario":u.some(x=>!x.uid)?"Correo o usuario":"Correo","text","username",lockName)+field("pass","Contraseña","password","current-password")}
  <div class="err" id="lerr" role="alert"></div><button class="p wide" type="submit">${creating?"Crear usuario":"Entrar"}</button>
  ${creating?"":`<button type="button" class="link" id="forgot">Olvidé mi contraseña</button>`}
  <button type="button" class="link" id="bring">Traer mi usuario desde un respaldo</button><input type="file" id="bfile" accept=".json,application/json" hidden></form>`;
@@ -250,10 +250,10 @@ function renderLock(){
  $("#tin").onclick=()=>{lockNew=false;render()};
  $("#tnew").onclick=()=>{lockNew=true;lockMsg="";render()};
  f.onsubmit=async e=>{e.preventDefault();const v=Object.fromEntries(new FormData(f)),btn=f.querySelector("[type=submit]");err.textContent="";let m;const n=v.user.trim();
-  if(creating){m=!n?"Escribe un usuario.":byName(n)?"Ese usuario ya existe.":v.pass.length<MINPASS?"La contraseña necesita al menos "+MINPASS+" caracteres.":v.pass!==v.pass2?"Las contraseñas no coinciden.":null;
-   if(!m){btn.disabled=true;m=await createUser(n,v.pass)}}
-  else{if(!n||!v.pass)m="Escribe tu usuario y tu contraseña.";else{btn.disabled=true;const r=byName(n);
-    if(r)m=await login(r.id,v.pass);else{await new Promise(x=>setTimeout(x,1000));m="Usuario o contraseña incorrectos."}}}
+  if(creating){m=!n?"Escribe tu "+(CLOUD?"correo.":"usuario."):CLOUD&&!isMail(n)?"Escribe un correo válido.":byName(n)?"Ese usuario ya existe.":v.pass.length<MINPASS?"La contraseña necesita al menos "+MINPASS+" caracteres.":v.pass!==v.pass2?"Las contraseñas no coinciden.":null;
+   if(!m){btn.disabled=true;m=CLOUD?await createCloud(n.toLowerCase(),v.pass):await createUser(n,v.pass)}}
+  else{if(!n||!v.pass)m="Escribe tus datos de acceso.";else{btn.disabled=true;const r=byName(n);
+    if(r&&(!CLOUD||!r.uid))m=await login(r.id,v.pass);else if(CLOUD&&isMail(n))m=await loginCloud(n.toLowerCase(),v.pass);else{await new Promise(x=>setTimeout(x,1000));m="Usuario o contraseña incorrectos."}}}
   if(m){btn.disabled=false;err.textContent=m}else{lockName="";lockMsg=""}};
  $("#bring").onclick=()=>{const i=$("#bfile");i.onchange=async()=>{
    try{const j=JSON.parse(await i.files[0].text());
@@ -265,7 +265,7 @@ function renderLock(){
      localStorage.setItem(KEY,JSON.stringify(j));lockNew=true;lockMsg="Datos leídos. Crea tu usuario y quedarán dentro de él, cifrados."}
     render()}
    catch(x){err.textContent="No es un respaldo de Mi Balance."}i.value=""};i.click()};
- $("#forgot")&&($("#forgot").onclick=()=>{const r=byName(f.elements.user.value);if(!r){err.textContent="Escribe primero tu usuario. Si no existe aquí, tráelo desde un respaldo.";return}const pw='type="password" maxlength="128" autocomplete="new-password"';
+ $("#forgot")&&($("#forgot").onclick=()=>{const r=byName(f.elements.user.value);if(CLOUD&&(!r||r.uid)){forgotCloud(f.elements.user.value.trim());return}if(!r){err.textContent="Escribe primero tu usuario. Si no existe aquí, tráelo desde un respaldo.";return}const pw='type="password" maxlength="128" autocomplete="new-password"';
   form("Recuperar acceso",`<p class="mut">Usuario: ${esc(r.name)}</p>`+F("Clave de recuperación",inp("code","",'autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"'))+F("Nueva contraseña",inp("p1","",pw))+F("Repite la nueva",inp("p2","",pw))+`<button type="button" class="link" id="delu">No tengo la clave</button>`,
    async v=>{if(v.p1.length<MINPASS)return "Usa al menos "+MINPASS+" caracteres.";if(v.p1!==v.p2)return "Las contraseñas no coinciden.";return await recover(r.id,v.code,v.p1)},null,"Recuperar mis datos");
   $("#delu").onclick=()=>form("Eliminar usuario",`<p>Sin la contraseña ni la clave de recuperación no se pueden leer los datos. Puedes eliminar <b>“${esc(r.name)}” y todo lo que contiene</b>.</p>`+F("Escribe ELIMINAR para confirmar",inp("ok","",'autocomplete="off"')),
@@ -280,7 +280,7 @@ function check(d){
    &&Array.isArray(d.goals)&&d.goals.every(g=>str(g.id)&&int(g.target)&&int(g.saved));
   if(!ok)throw new Error("formato");return d;
 }
-function save(){if(session)record();render()}
+function save(){if(session){record();queueSync()}render()}
 
 /* cálculos */
 const balance=id=>S.tx.reduce((s,t)=>{
@@ -371,8 +371,8 @@ plan(){const its=items(month),pl=t=>sum(its.filter(x=>x.p.type===t),x=>x.p.amoun
 goals(){return `${head("Metas")}<p class="mut">Lo apartado sigue en tus cuentas, pero se descuenta del disponible.</p>
  ${S.goals.length?S.goals.map(g=>{const n=need(g),pc=Math.min(100,g.target?g.saved/g.target*100:0);return `<div class="card"><div class="gh">${ring(pc)}<div><b>${icon(g.emergency?"shield":/viaje|vacac/i.test(g.name)?"plane":/casa|vivienda/i.test(g.name)?"house":/carro|auto|moto/i.test(g.name)?"car":"target")} ${esc(g.name)}</b><div><span class="n">${money(g.saved)}</span> <span class="mut">de ${money(g.target)}</span></div><div class="mut">${g.saved>=g.target?"¡Meta cumplida!":n?(n.late?`Fecha vencida: faltan ${money(n.amt)}`:`${money(n.amt)} al mes durante ${n.n} ${n.n===1?"mes":"meses"}`):"Sin fecha límite"}</div></div></div><div class="btns"><button class="s" data-a="add" data-id="${esc(g.id)}">${icon("swap")}Apartar o retirar</button><button class="s" data-a="goal" data-id="${esc(g.id)}">${icon("edit")}Editar</button></div></div>`}).join(""):`<div class="card mut">Aún no tienes metas.</div>`}
  <div class="btns"><button class="p wide" data-a="newgoal">${icon("plus")}Nueva meta</button>${S.goals.some(g=>g.emergency)?"":`<button class="wide" data-a="newemg">${icon("shield")}Crear fondo de emergencia</button>`}</div>`},
-set(){return `${head("Ajustes")}${h2("shield","Tu cuenta")}<div class="card"><b>${esc(session.name)}</b><div class="mut">Datos cifrados con tu contraseña. La app se bloquea al recargarla o tras 1 minuto en segundo plano.</div>
- <div class="btns"><button class="p wide" data-a="logout">Cerrar sesión</button><p class="mut">La sesión queda abierta en este equipo hasta que toques «Cerrar sesión».</p><button class="wide" data-a="passwd">Cambiar contraseña</button><button class="wide" data-a="newcode">Crear nueva clave de recuperación</button><button class="d wide" data-a="deluser">Eliminar este usuario</button></div></div>${h2("sun","Apariencia")}<div class="sw">${[["auto","Automático","gear"],["light","Claro","sun"],["dark","Negro","moon"]].map(([k,n,ic])=>`<button data-a="mode" data-p="${k}" class="${mode===k?"on":""}">${icon(ic)}${n}</button>`).join("")}</div>
+set(){return `${head("Ajustes")}${h2("shield","Tu cuenta")}<div class="card"><b>${esc(session.name)}</b><div class="mut">${session.c?esc(cloudState.msg||"Sincronizando con la nube…"):"Datos cifrados solo en este equipo. Si borras la app, se pierden."}</div>
+ <div class="btns">${!CLOUD?"":session.c?`<button class="wide" data-a="sync">Sincronizar ahora</button>`:`<button class="p wide" data-a="link">Activar copia en la nube</button>`}<button class="p wide" data-a="logout">Cerrar sesión</button><p class="mut">La sesión queda abierta en este equipo hasta que toques «Cerrar sesión».</p><button class="wide" data-a="passwd">Cambiar contraseña</button><button class="wide" data-a="newcode">Crear nueva clave de recuperación</button><button class="d wide" data-a="deluser">Eliminar este usuario</button></div></div>${h2("sun","Apariencia")}<div class="sw">${[["auto","Automático","gear"],["light","Claro","sun"],["dark","Negro","moon"]].map(([k,n,ic])=>`<button data-a="mode" data-p="${k}" class="${mode===k?"on":""}">${icon(ic)}${n}</button>`).join("")}</div>
  ${h2("wallet","Cuentas")}${list(S.accounts,a=>`<div class="row" data-a="acc" data-id="${esc(a.id)}" role="button" tabindex="0">${av(/banco|cooperativa|ahorro/i.test(a.name)?"bank":/efectivo/i.test(a.name)?"money":"wallet")}<div class="t"><strong>${esc(a.name)}</strong><span class="mut">Saldo inicial ${money(a.initial)}</span></div>${icon("right")}</div>`,"")}<button class="wide" data-a="newacc">${icon("plus")}Añadir cuenta</button>
  ${h2("tag","Categorías")}${["out","in"].map(t=>`<div class="card"><b>${t==="out"?"Gastos":"Ingresos"}</b><div class="chips">${S.cats[t].map((c,i)=>`<button class="s" data-a="delcat" data-t="${t}" data-i="${i}">${icon(CI[c])} ${esc(c)} ✕</button>`).join("")}<button class="s" data-a="newcat" data-t="${t}">+ Añadir</button></div></div>`).join("")}
  ${h2("shield","Respaldo")}<div class="card">El respaldo sale cifrado con tu contraseña. El CSV para Excel no va cifrado.<br>Tus datos se guardan solo en este navegador. Sin respaldo, se pierden si borras sus datos o cambias de equipo.<div class="mut">Último respaldo: ${S.backup?fmtD(S.backup):"nunca"}</div>
@@ -387,7 +387,7 @@ async function resume(){
  try{const s=await Promise.race([vault("readonly",o=>o.get("ses")),new Promise(x=>setTimeout(x,2000))]);
   if(s){const r=users().find(x=>x.id===s.id);
    if(r&&r.salt===s.salt){const d=check(JSON.parse(await unseal(s.key,r)));if(!session){S=d;session=kept=s}}else forget()}}catch(e){}
- render();
+ render();queueSync(0);
 }
 function render(){
  if(session)remember();
@@ -397,6 +397,8 @@ function render(){
  document.documentElement.dataset.mode=mode==="auto"?(document.documentElement.dataset.theme||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")):mode;
  const warn=(loadError?`<div class="banner">No se pudieron leer tus datos. No se ha sobrescrito nada.<button class="s" data-a="raw">Descargar</button></div>`:"")
   +(!storageOK?`<div class="banner">Este navegador no permite guardar. Lo anotado se perderá al cerrar.</div>`:"")
+  +(CLOUD&&!session.c?`<div class="banner"><span>Tus datos están solo en este equipo</span><button class="s" data-a="link">Activar nube</button></div>`:"")
+  +(session.c&&!cloudState.ok?`<div class="banner" role="status"><span>${esc(cloudState.msg)}</span></div>`:"")
   +(S.demo?`<div class="banner"><span>Datos de ejemplo (ficticios)</span><button class="s" data-a="nodemo">Borrar</button></div>`:"");
  $("#app").innerHTML=warn+V[tab]();
  const nb=(k,i,n)=>`<button data-tab="${k}" class="${tab===k?"on":""}">${icon(i)}${n}</button>`;
@@ -414,7 +416,7 @@ const accSel=(n,sel)=>`<select name="${n}">${opts(S.accounts.map(a=>[a.id,a.name
 function form(title,body,onOk,onDel,okText="Guardar"){
  dlg.innerHTML=`<form novalidate><h3>${title}</h3>${body}<div class="err" id="err"></div><div class="btns"><button class="p" type="submit">${okText}</button><button type="button" id="cancel">Cancelar</button>${onDel?`<button type="button" class="d" id="del">Eliminar</button>`:""}</div></form>`;
  const f=dlg.querySelector("form");
- f.onsubmit=async e=>{e.preventDefault();const err=await onOk(Object.fromEntries(new FormData(f)),f);if(err){$("#err").textContent=err;return}dlg.close();save()};
+ let busy=false;f.onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;const b=f.querySelector("[type=submit]");b.disabled=true;$("#err").textContent="";const err=await onOk(Object.fromEntries(new FormData(f)),f);busy=false;b.disabled=false;if(err){$("#err").textContent=err;return}dlg.close();save()};
  $("#cancel").onclick=()=>dlg.close();
  if(onDel){let armed=false;$("#del").onclick=e=>{if(!armed){armed=true;e.target.textContent="Toca otra vez para eliminar";return}const err=onDel();if(err){$("#err").textContent=err;return}dlg.close();save()}}
  if(!dlg.open)dlg.showModal();return f;
@@ -524,16 +526,19 @@ document.addEventListener("click",async e=>{
  const el=e.target.closest("[data-a]");if(!el)return;
  const a=el.dataset.a,id=el.dataset.id,plan=S.plans.find(p=>p.id===id),goal=S.goals.find(g=>g.id===id);
  if(a==="logout")lock();
+ else if(a==="link")linkForm();
+ else if(a==="sync"){el.textContent="Sincronizando…";await syncNow();if(session)render()}
  else if(a==="passwd")form("Cambiar contraseña",F("Contraseña actual",inp("old","",'type="password" maxlength="128"'))+F("Nueva contraseña",inp("p1","",'type="password" maxlength="128"'))+F("Repite la nueva",inp("p2","",'type="password" maxlength="128"')),
   async v=>{let raw;try{raw=await rawByPass(session,v.old)}catch(x){return "La contraseña actual no es correcta."}
    if(v.p1.length<MINPASS)return "Usa al menos "+MINPASS+" caracteres.";if(v.p1!==v.p2)return "Las contraseñas no coinciden.";
-   session={...session,...await wrapPass(raw,v.p1)}},null,"Cambiar");
+   if(!session.c){session={...session,...await wrapPass(raw,v.p1)};return}
+   try{await changeCloudPass(raw,v.old,v.p1)}catch(x){return cloudMsg(x)}},null,"Cambiar");
  else if(a==="newcode")form("Nueva clave de recuperación",`<p>La clave anterior dejará de servir en este equipo.</p>`+F("Tu contraseña",inp("pass","",'type="password"')),
   async v=>{let raw;try{raw=await rawByPass(session,v.pass)}catch(x){return "Contraseña incorrecta."}
-   const c=await wrapCode(raw);session={...session,rsalt:c.rsalt,rwk:c.rwk};await record();pendingCode=c.code},null,"Crear clave");
- else if(a==="deluser")form("Eliminar usuario",`<p>Se borrarán “${esc(session.name)}” y todos sus datos en este equipo. No se puede deshacer.</p>`+F("Tu contraseña",inp("pass","",'type="password"')),
+   const c=await wrapCode(raw);session={...session,rsalt:c.rsalt,rwk:c.rwk};if(session.c)await setMeta(session.id,{kd:1});await record();queueSync();pendingCode=c.code},null,"Crear clave");
+ else if(a==="deluser")form("Eliminar usuario",`<p>Se borrarán “${esc(session.name)}” y todos sus datos ${session.c?"en la nube y en este equipo":"en este equipo"}. No se puede deshacer.</p>`+F("Tu contraseña",inp("pass","",'type="password"')),
   async v=>{const id=session.id;try{await rawByPass(session,v.pass)}catch(x){return "Contraseña incorrecta."}
-   await chain;putUsers(users().filter(x=>x.id!==id));lock()},null,"Eliminar");
+   if(session.c){try{await deleteCloud(v.pass)}catch(x){return cloudMsg(x)}}await chain;putUsers(users().filter(x=>x.id!==id));lock()},null,"Eliminar");
  else if(a==="mode"){mode=el.dataset.p;try{localStorage.setItem(KEY+".mode",mode)}catch(x){}render()}
  else if(a==="prev"||a==="next"){month=mStr(mIdx(month)+(a==="next"?1:-1));day=null;render()}
  else if(a==="list"||a==="cal"){view=a;render()}
@@ -552,7 +557,7 @@ document.addEventListener("click",async e=>{
  else if(a==="delcat"){const t=el.dataset.t,i=Number(el.dataset.i);if(S.cats[t].length>1)confirmBox("Quitar categoría",`¿Quitar “${esc(S.cats[t][i])}”? Los movimientos anotados la conservan.`,()=>S.cats[t].splice(i,1))}
  else if(a==="demo"){const s=demo(),keep=S;if(!keep.tx.length&&!keep.plans.length&&!keep.goals.length){s.prev=keep;S=s;save()}}
  else if(a==="nodemo")confirmBox("Borrar ejemplo","Se borrarán los datos ficticios y todo lo anotado mientras lo probabas.",()=>{S=S.prev||blank()});
- else if(a==="wipe")confirmBox("Borrar todo","Se eliminarán todos tus datos de este navegador. No se puede deshacer.",()=>{S=blank()});
+ else if(a==="wipe")confirmBox("Borrar todo","Se eliminarán todos tus datos, también en la nube si está activada. No se puede deshacer.",()=>{S=blank()});
  else if(a==="export"){const prev=S.backup;S.backup=today();if(await download("mibalance-respaldo-"+today()+".json",JSON.stringify({mibalance:"cifrado",...await record()}),"application/json"))save();else{S.backup=prev;save()}}
  else if(a==="csv")download("mibalance-movimientos.csv",csv(),"text/csv");
  
@@ -568,6 +573,179 @@ addEventListener("storage",async e=>{if(e.key!==UKEY)return;if(!session){render(
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{if(session)render()});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&session&&!$("#dlg").open)render()});
 try{navigator.storage?.persist?.()}catch(e){}
+/* ---------- copia en la nube (Firebase REST) ---------- */
+const FB={key:"AIzaSyAv3fzZ0IuQRz0v-UAh5YFthD3mTfsEhaY",project:"mi-balance-9fd76"};
+const CLOUD=location.hostname.endsWith(".github.io")||globalThis.MB_CLOUD===true;
+const isMail=v=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
+async function api(url,opt){
+ let r;try{const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);r=await fetch(url,{...opt,signal:c.signal,cache:"no-store"});clearTimeout(t)}catch(e){throw{code:"OFFLINE"}}
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok)throw{status:r.status,code:String(j.error?.message||j.error?.status||r.status).split(/[ :]/)[0]};
+ return j}
+const idApi=(m,body)=>api(`https://identitytoolkit.googleapis.com/v1/accounts:${m}?key=${FB.key}`,{method:"POST",headers:{"Content-Type":"application/json","X-Firebase-Locale":"es"},body:JSON.stringify(body)});
+/* a Firebase solo llega una derivada de la contraseña: no puede descifrar los datos */
+async function authPass(email,pass){const base=await crypto.subtle.importKey("raw",enc.encode(pass.normalize("NFC")),"PBKDF2",false,["deriveBits"]);
+ return b64(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:enc.encode("mibalance-auth:"+email),iterations:ITER},base,256))}
+const tokens=(j,email)=>({email,uid:j.localId,rt:j.refreshToken,idt:j.idToken,exp:Date.now()+(Number(j.expiresIn)-60)*1000});
+const signIn=async(email,password)=>tokens(await idApi("signInWithPassword",{email,password,returnSecureToken:true}),email);
+const signUp=async(email,password)=>tokens(await idApi("signUp",{email,password,returnSecureToken:true}),email);
+const keep=()=>{kept=null;remember()};
+async function token(ses){
+ const c=ses.c;if(c.idt&&Date.now()<c.exp)return c.idt;
+ if(c.rt){const j=await api(`https://securetoken.googleapis.com/v1/token?key=${FB.key}`,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"refresh_token",refresh_token:c.rt}).toString()});
+  Object.assign(c,{idt:j.id_token,rt:j.refresh_token,exp:Date.now()+(Number(j.expires_in)-60)*1000})}
+ else if(c.ap){Object.assign(c,await signIn(c.email,c.ap));delete c.ap}
+ else throw{code:"NOAUTH"};
+ if(ses===session)keep();return c.idt}
+const docUrl=uid=>`https://firestore.googleapis.com/v1/projects/${FB.project}/databases/(default)/documents/users/${encodeURIComponent(uid)}`;
+const bearer=async ses=>({Authorization:"Bearer "+await token(ses),"Content-Type":"application/json"});
+async function getDoc(ses){try{const j=await api(docUrl(ses.c.uid),{headers:await bearer(ses)}),rec=JSON.parse(j.fields.rec.stringValue);
+  if(!isRec(rec)||!rec.wk)throw{code:"FORMATO"};return{rec,rev:j.updateTime}}catch(e){if(e.status===404)return null;throw e}}
+async function putDoc(ses,rec,rev){
+ const q=rev?"currentDocument.updateTime="+encodeURIComponent(rev):"currentDocument.exists=false";
+ return(await api(docUrl(ses.c.uid)+"?"+q,{method:"PATCH",headers:await bearer(ses),body:JSON.stringify({fields:{rec:{stringValue:JSON.stringify(rec)}}})})).updateTime}
+/* registro en la nube: datos comprimidos y cifrados */
+const pipe=async(bytes,T)=>new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new T("gzip"))).arrayBuffer());
+async function cloudRec(ses,text){
+ const z=typeof CompressionStream==="function",bytes=z?await pipe(enc.encode(text),CompressionStream):enc.encode(text),iv=crypto.getRandomValues(new Uint8Array(12));
+ return{id:ses.id,name:ses.name,salt:ses.salt,it:ses.it,wk:ses.wk,rsalt:ses.rsalt,rwk:ses.rwk,iv:b64(iv),data:b64(await crypto.subtle.encrypt({name:"AES-GCM",iv},ses.key,bytes)),...(z?{z:1}:{})}}
+async function readRec(key,r){
+ let b=new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(r.iv)},key,unb64(r.data)));
+ if(r.z)b=await pipe(b,DecompressionStream);
+ return check(JSON.parse(dec.decode(b)))}
+/* fusión de cambios hechos en dos equipos (base = última copia sincronizada) */
+const stable=x=>JSON.stringify(x,(k,v)=>v&&typeof v==="object"&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort()):v);
+function mergeList(b,l,r,untouched){
+ const m=a=>new Map((a||[]).map(x=>[x.id,x])),B=m(b),L=m(l),R=m(r),out=[],same=(x,y)=>x&&stable(x)===stable(y);
+ for(const id of new Set([...R.keys(),...L.keys()])){const x=B.get(id),y=L.get(id),z=R.get(id);let v;
+  if(y&&z)v=same(x,y)||(!b&&untouched?.(y))?z:y;
+  else if(y)v=same(x,y)?null:y;
+  else v=same(x,z)?null:z;
+  if(v)out.push(v)}
+ return out}
+function mergeData(b,l,r){
+ const set=k=>[...new Set([...r.cats[k],...l.cats[k]])].filter(c=>!(b?.cats[k].includes(c)&&(!l.cats[k].includes(c)||!r.cats[k].includes(c))));
+ const d={v:1,demo:false,backup:[l.backup,r.backup].filter(Boolean).sort().pop()||null,
+  accounts:mergeList(b?.accounts,l.accounts,r.accounts,a=>a.initial===0),cats:{in:set("in"),out:set("out")},
+  tx:mergeList(b?.tx,l.tx,r.tx),plans:mergeList(b?.plans,l.plans,r.plans),goals:mergeList(b?.goals,l.goals,r.goals)};
+ for(const t of d.tx)for(const id of [t.account,t.type==="tr"?t.to:null])if(id&&!d.accounts.some(a=>a.id===id)){
+  const a=[...l.accounts,...r.accounts,...(b?.accounts||[])].find(x=>x.id===id);if(a)d.accounts.push(a)}
+ return d}
+/* sincronización */
+let syncing=null,paused=false,again=false,syncTimer=null,cloudState={msg:"",ok:true};
+const setMeta=(id,patch)=>chain=chain.then(()=>{const u=users(),i=u.findIndex(x=>x.id===id);if(i>=0){u[i]={...u[i],...patch};putUsers(u)}}).catch(()=>{});
+const meta=()=>users().find(x=>x.id===session?.id);
+function status(msg,ok=true){const changed=cloudState.ok!==ok||cloudState.msg!==msg;cloudState={msg,ok};
+ if(changed&&session&&!pendingCode&&!$("#dlg").open&&(tab==="set"||tab==="home"))render()}
+function queueSync(ms=1200){clearTimeout(syncTimer);if(CLOUD&&session?.c)syncTimer=setTimeout(syncNow,ms)}
+function syncNow(){if(syncing){again=true;return syncing}
+ return syncing=(async()=>{try{do{again=false;await syncOnce()}while(again)}finally{syncing=null}})()}
+function lockOut(msg){lockMsg=msg;lockName=session?.c?.email||"";lockNew=false;clearTimeout(syncTimer);const d=$("#dlg");if(d.open)d.close();d.innerHTML="";forget();session=null;S=blank();pendingCode=null;render()}
+async function syncOnce(){
+ let ses=session;if(!ses?.c||paused)return;
+ if(S.demo){status("Datos de ejemplo: no se suben a la nube.");return}
+ try{
+  for(let i=0;i<4;i++){
+   await chain;
+   const remote=await getDoc(ses);if(session?.id!==ses.id)return;ses=session;
+   const loc=meta();if(!loc)return;
+   if(!remote&&loc.rev){lockOut("La cuenta ya no tiene datos en la nube. Revisa con tu otro equipo.");return}
+   const base=loc.base?check(JSON.parse(await unseal(ses.key,loc.base))):null;
+   let theirs=null;
+   if(remote&&remote.rev!==loc.rev){try{theirs=await readRec(ses.key,remote.rec)}catch(e){lockOut("La cuenta cambió en otro equipo. Inicia sesión de nuevo.");return}}
+   if($("#dlg").open||pendingCode){queueSync(4000);return}
+   if(session?.id!==ses.id)return;ses=session;
+   let pulled=false;
+   if(theirs){const before=stable(S);S=mergeData(base,S,theirs);pulled=stable(S)!==before;
+    if(!loc.kd&&remote.rec.wk.data!==ses.wk.data||!loc.kd&&remote.rec.rwk.data!==ses.rwk.data){const r=remote.rec;session=ses={...ses,salt:r.salt,it:r.it,wk:r.wk,rsalt:r.rsalt,rwk:r.rwk};keep();pulled=true}}
+   const snap=JSON.stringify(S),ref=theirs||base,dirty=!remote||loc.kd||!ref||stable(S)!==stable(ref)||remote.rec.wk.data!==ses.wk.data||remote.rec.rwk.data!==ses.rwk.data;
+   let rev=remote?.rev;
+   if(dirty){const rec=await cloudRec(ses,snap);
+    try{rev=await putDoc(ses,rec,remote?.rev)}catch(e){if(e.status===409||e.status===400||e.status===412)continue;throw e}}
+   if(session?.id!==ses.id)return;
+   if(pulled)await record();
+   if(dirty||theirs)await setMeta(ses.id,{rev,base:await seal(ses.key,snap),kd:session.wk.data===ses.wk.data&&session.rwk.data===ses.rwk.data?0:1});
+   if(pulled&&!$("#dlg").open)render();
+   if(session&&stable(S)!==stable(JSON.parse(snap)))again=true;
+   delete ses.c.retried;status("Guardado en la nube · "+new Date().toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-digit"}));return}
+  status("No se pudo sincronizar. Se reintentará.",false);queueSync(15000)
+ }catch(e){
+  if((e.status===401||e.status===403)&&session?.c&&!session.c.retried){Object.assign(session.c,{exp:0,retried:1});again=true;return}
+  if(["TOKEN_EXPIRED","USER_NOT_FOUND","USER_DISABLED","INVALID_REFRESH_TOKEN"].includes(e.code))lockOut("La sesión caducó (¿cambiaste la contraseña en otro equipo?). Inicia sesión de nuevo.");
+  else if(e.code==="OFFLINE")status("Sin conexión: hay cambios solo en este equipo hasta que vuelva internet.",false);
+  else if(e.code==="NOAUTH")status("Cierra sesión y vuelve a entrar para sincronizar.",false);
+  else status("No se pudo sincronizar ("+(e.code||"error")+").",false)}
+}
+const cloudMsg=e=>({OFFLINE:"Sin conexión a internet.",EMAIL_EXISTS:"Ese correo ya tiene cuenta. Toca «Iniciar sesión».",INVALID_LOGIN_CREDENTIALS:"Correo o contraseña incorrectos.",INVALID_PASSWORD:"Correo o contraseña incorrectos.",EMAIL_NOT_FOUND:"Correo o contraseña incorrectos.",TOO_MANY_ATTEMPTS_TRY_LATER:"Demasiados intentos. Espera unos minutos.",INVALID_EMAIL:"Ese correo no es válido."})[e.code]||"No se pudo conectar con la nube ("+(e.code||e.message||"error")+").";
+/* guarda en este equipo el registro que viene de la nube */
+async function adopt(remote,key,data,c,extra={}){
+ const r=remote.rec,id=r.id,rec={id,name:c.email,salt:r.salt,it:r.it,wk:r.wk,rsalt:r.rsalt,rwk:r.rwk,...await seal(key,JSON.stringify(data)),uid:c.uid,email:c.email,rev:remote.rev,base:await seal(key,JSON.stringify(data)),...extra};
+ await chain;if(!putUsers([...users().filter(x=>x.id!==id&&x.uid!==c.uid),rec]))throw{code:"ALMACENAMIENTO"};
+ return rec}
+const open_=(rec,key,data,c)=>{S=data;session={id:rec.id,name:rec.name,salt:rec.salt,it:rec.it,wk:rec.wk,rsalt:rec.rsalt,rwk:rec.rwk,key,c};tab="home";cloudState={msg:"",ok:true}};
+async function attach(c){session.c=c;session.name=c.email;cloudState={msg:"",ok:true};keep();await setMeta(session.id,{name:c.email,uid:c.uid,email:c.email});await record()}
+async function createCloud(email,pass){
+ try{const c=await signUp(email,await authPass(email,pass));
+  const m=await createUser(email,pass);if(m)return m;await attach(c);queueSync(0)}
+ catch(e){return cloudMsg(e)}}
+async function loginCloud(email,pass){
+ const mine=users().find(x=>x.email===email),ap=await authPass(email,pass);
+ let c;try{c=await signIn(email,ap)}catch(e){
+  if(e.code==="OFFLINE"){if(!mine)return "Sin conexión. La primera vez en este equipo necesitas internet.";
+   const m=await login(mine.id,pass);if(!m){session.c={email,uid:mine.uid,ap};keep();queueSync(0)}return m}
+  return cloudMsg(e)}
+ try{
+  const remote=await getDoc({c});
+  if(!remote){if(mine){const m=await login(mine.id,pass);if(m)return m}else{const m=await createUser(email,pass);if(m)return m}
+   await attach(c);queueSync(0);render();return}
+  let raw;try{raw=await rawByPass(remote.rec,pass)}catch(e){try{raw=await rawByPass(mine,pass)}catch(x){return "La contraseña no abre tus datos. Usa «Olvidé mi contraseña» con tu clave de recuperación."}}
+  const key=await dataKey(raw);
+  if(mine&&mine.id===remote.rec.id){const data=check(JSON.parse(await unseal(key,mine))),r=mine.kd?mine:remote.rec;open_({...r,id:mine.id,name:email},key,data,c);keep();await record()}
+  else{const data=await readRec(key,remote.rec);open_(await adopt(remote,key,data,c),key,data,c)}
+  render();queueSync(0)}
+ catch(e){return cloudMsg(e)}}
+/* pasa a la nube un usuario que solo estaba en este equipo */
+function linkForm(){
+ form("Activar copia en la nube",`<p>Tus datos se subirán cifrados. Desde entonces entrarás con tu correo y esta misma contraseña.</p>`+F("Tu correo",inp("email","",'type="email" autocomplete="email" autocapitalize="none" maxlength="128"'))+F("Tu contraseña actual",inp("pass","",'type="password" autocomplete="current-password" maxlength="128"')),
+  async v=>{const email=v.email.trim().toLowerCase();if(!isMail(email))return "Escribe un correo válido.";
+   let raw;try{raw=await rawByPass(session,v.pass)}catch(e){return "La contraseña no es correcta."}
+   try{const ap=await authPass(email,v.pass);let c;
+    try{c=await signUp(email,ap)}catch(e){if(e.code!=="EMAIL_EXISTS")throw e;
+     try{c=await signIn(email,ap)}catch(x){return "Ese correo ya tiene cuenta con otra contraseña. Cierra sesión e inicia con él."}}
+    const remote=await getDoc({c});
+    if(!remote){await attach(c);return}
+    let key;try{key=await dataKey(await rawByPass(remote.rec,v.pass))}catch(x){return "No se pudieron abrir los datos de esa cuenta."}
+    const theirs=await readRec(key,remote.rec),data=mergeData(null,S,theirs),old=session.id;await chain;putUsers(users().filter(x=>x.id!==old));
+    const rec=await adopt(remote,key,theirs,c);open_(rec,key,data,c);keep()}
+   catch(e){return cloudMsg(e)}},null,"Activar");
+}
+/* mientras cambian las credenciales no se sincroniza: las anteriores dejan de valer */
+async function quiet(fn){paused=true;clearTimeout(syncTimer);try{await syncing;return await fn()}finally{paused=false}}
+const changeCloudPass=(raw,oldPass,newPass)=>quiet(async()=>{
+ const email=session.c.email,c=await signIn(email,await authPass(email,oldPass)),wrap=await wrapPass(raw,newPass),ap=await authPass(email,newPass);
+ const j=await idApi("update",{idToken:c.idt,password:ap,returnSecureToken:true});
+ session={...session,...wrap,c:tokens({...j,localId:c.uid},email)};keep();await record();await setMeta(session.id,{kd:1})});
+const deleteCloud=pass=>quiet(async()=>{
+ const c=await signIn(session.c.email,await authPass(session.c.email,pass)),ses={c};
+ await api(docUrl(c.uid),{method:"DELETE",headers:await bearer(ses)});await idApi("delete",{idToken:c.idt})});
+function forgotCloud(email){
+ const pw='type="password" maxlength="128" autocomplete="new-password"';
+ form("Recuperar acceso",`<p class="mut">1. Pide el correo y, en el enlace que llegue (revisa spam), crea una contraseña temporal.</p>`+F("Tu correo",inp("email",email,'type="email" autocapitalize="none" maxlength="128"'))+`<button type="button" class="wide" id="send">Enviar correo</button><p class="mut" id="sent" role="status"></p><p class="mut">2. Vuelve aquí y completa.</p>`+F("Contraseña temporal",inp("tmp","",'type="password" maxlength="128"'))+F("Clave de recuperación",inp("code","",'autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"'))+F("Contraseña definitiva",inp("p1","",pw))+F("Repite la definitiva",inp("p2","",pw)),
+  async v=>{const email=v.email.trim().toLowerCase();if(!isMail(email))return "Escribe un correo válido.";if(v.p1.length<MINPASS)return "Usa al menos "+MINPASS+" caracteres.";if(v.p1!==v.p2)return "Las contraseñas no coinciden.";
+   try{let c=await signIn(email,v.tmp);const remote=await getDoc({c});if(!remote)return "Esa cuenta no tiene datos guardados.";
+    let raw;try{raw=await rawByCode(remote.rec,v.code)}catch(x){return "La clave de recuperación no es correcta."}
+    const key=await dataKey(raw),theirs=await readRec(key,remote.rec),mine=users().find(x=>x.uid===c.uid&&x.id===remote.rec.id);
+    let data=theirs;if(mine){const local=check(JSON.parse(await unseal(key,mine))),base=mine.base?check(JSON.parse(await unseal(key,mine.base))):null;data=mergeData(base,local,theirs)}
+    const j=await idApi("update",{idToken:c.idt,password:await authPass(email,v.p1),returnSecureToken:true});c=tokens({...j,localId:c.uid},email);
+    const wrap=await wrapPass(raw,v.p1),code=await wrapCode(raw),keys={...wrap,rsalt:code.rsalt,rwk:code.rwk};
+    const rec=await adopt(remote,key,theirs,c,{...keys,kd:1});open_(rec,key,data,c);keep();await record();pendingCode=code.code}
+   catch(e){return cloudMsg(e)}},null,"Recuperar mis datos");
+ $("#send").onclick=async()=>{const m=$("#dlg [name=email]").value.trim().toLowerCase(),o=$("#sent");if(!isMail(m)){o.textContent="Escribe un correo válido.";return}
+  try{await idApi("sendOobCode",{requestType:"PASSWORD_RESET",email:m});o.textContent="Si ese correo tiene cuenta, ya se envió el mensaje."}catch(e){o.textContent=cloudMsg(e)}};
+}
+addEventListener("online",()=>queueSync(0));
+document.addEventListener("visibilitychange",()=>{if(session?.c)queueSync(0)});
+setInterval(()=>{if(!document.hidden&&session?.c)syncNow()},60000);
 resume();
 </script>
 <script>if("serviceWorker" in navigator){const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register("sw.js").then(r=>r.update());navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had&&!document.querySelector("#fab,#code,dialog[open]"))location.reload()})}</script>
