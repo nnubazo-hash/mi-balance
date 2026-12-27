@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Mi Balance">
 <title>Mi Balance</title>
@@ -141,14 +141,16 @@ nav button.on{color:var(--ink);font-weight:600}#fab{background:var(--ink);color:
 .cols>div{min-width:0}
 @media (max-width:360px){.hcat{gap:10px}.hdonut,.hdonut svg{width:104px;height:104px}.hcat li{font-size:12px;gap:5px}.hdonut b{font-size:14px}}
 /* estabilidad en el teléfono */
-html{overflow-x:hidden;overscroll-behavior:none;touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
-body{overflow-x:hidden;overscroll-behavior:none}
+html{overscroll-behavior:none;touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{overscroll-behavior:none}
 html:has(dialog[open]){overflow:hidden}
 dialog{overscroll-behavior:contain;overflow-x:hidden}
 input[type=date],input[type=month]{-webkit-appearance:none;appearance:none;display:block;max-width:100%}
 input::-webkit-date-and-time-value{text-align:left;min-height:1.4em}
 .hview{min-height:186px}
 .hhead{gap:12px}.hhead h1{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hhead .ib{flex:none}
+button,[role=button],summary,input,select,label{touch-action:pan-x pan-y}
+body,main,nav{touch-action:pan-x pan-y}
 
 .code{font:600 20px ui-monospace,Menlo,monospace;text-align:center;background:var(--tint);border-radius:12px;padding:18px 8px;letter-spacing:.04em;overflow-wrap:anywhere;user-select:all}
 .lock .check{display:flex;gap:10px;align-items:center;color:var(--ink);margin:8px 0}.check input{width:22px;height:22px;min-height:0;margin:0;flex:none}button:disabled{opacity:.45}
@@ -891,6 +893,8 @@ function accTiles(){return `<div class="htitle"><h2>Tus cuentas</h2></div><div c
 const firstName=n=>{const w=(String(n||"").split("@")[0].split(/[._+\-\s]+/).map(x=>x.replace(/[0-9]/g,"")).find(x=>x.length>1))||"";return w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()};
 const homeHead=()=>{const n=firstName(session.name);return `<header class="hhead"><h1>Hola${n?", "+esc(n):""}</h1><button class="ib" data-tab="set" aria-label="Ajustes">${icon("gear")}</button></header>`};
 
+for(const ev of ["gesturestart","gesturechange","gestureend"])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
+for(const ev of ["touchstart","touchmove"])document.addEventListener(ev,e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
 /* ---------- copia en la nube (Firebase REST) ---------- */
 const FB={key:"AIzaSyAv3fzZ0IuQRz0v-UAh5YFthD3mTfsEhaY",project:"mi-balance-9fd76"};
 const CLOUD=location.hostname.endsWith(".github.io")||globalThis.MB_CLOUD===true;
