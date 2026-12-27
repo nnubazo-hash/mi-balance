@@ -140,6 +140,14 @@ button.htile.add{background:none;border:1px dashed var(--mut);align-items:center
 nav button.on{color:var(--ink);font-weight:600}#fab{background:var(--ink);color:var(--bg)}
 .cols>div{min-width:0}
 @media (max-width:360px){.hcat{gap:10px}.hdonut,.hdonut svg{width:104px;height:104px}.hcat li{font-size:12px;gap:5px}.hdonut b{font-size:14px}}
+/* estabilidad en el teléfono */
+html{overflow-x:hidden;overscroll-behavior:none;touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{overflow-x:hidden;overscroll-behavior:none}
+html:has(dialog[open]){overflow:hidden}
+dialog{overscroll-behavior:contain;overflow-x:hidden}
+input[type=date],input[type=month]{-webkit-appearance:none;appearance:none;display:block;max-width:100%}
+input::-webkit-date-and-time-value{text-align:left;min-height:1.4em}
+.hview{min-height:186px}
 
 .code{font:600 20px ui-monospace,Menlo,monospace;text-align:center;background:var(--tint);border-radius:12px;padding:18px 8px;letter-spacing:.04em;overflow-wrap:anywhere;user-select:all}
 .lock .check{display:flex;gap:10px;align-items:center;color:var(--ink);margin:8px 0}.check input{width:22px;height:22px;min-height:0;margin:0;flex:none}button:disabled{opacity:.45}
@@ -943,7 +951,7 @@ function mergeData(b,l,r){
 let syncing=null,paused=false,again=false,syncTimer=null,cloudState={msg:"",ok:true};
 const setMeta=(id,patch)=>chain=chain.then(()=>{const u=users(),i=u.findIndex(x=>x.id===id);if(i>=0){u[i]={...u[i],...patch};putUsers(u)}}).catch(()=>{});
 const meta=()=>users().find(x=>x.id===session?.id);
-function status(msg,ok=true){const changed=cloudState.ok!==ok||cloudState.msg!==msg;cloudState={msg,ok};
+function status(msg,ok=true){const changed=cloudState.ok!==ok||(cloudState.msg!==msg&&(!ok||tab==="set"));cloudState={msg,ok};
  if(changed&&session&&!pendingCode&&!$("#dlg").open&&(tab==="set"||tab==="home"))render()}
 function queueSync(ms=1200){clearTimeout(syncTimer);if(CLOUD&&session?.c)syncTimer=setTimeout(syncNow,ms)}
 function syncNow(){if(syncing){again=true;return syncing}
