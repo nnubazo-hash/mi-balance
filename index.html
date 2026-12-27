@@ -148,6 +148,7 @@ dialog{overscroll-behavior:contain;overflow-x:hidden}
 input[type=date],input[type=month]{-webkit-appearance:none;appearance:none;display:block;max-width:100%}
 input::-webkit-date-and-time-value{text-align:left;min-height:1.4em}
 .hview{min-height:186px}
+.hhead{gap:12px}.hhead h1{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hhead .ib{flex:none}
 
 .code{font:600 20px ui-monospace,Menlo,monospace;text-align:center;background:var(--tint);border-radius:12px;padding:18px 8px;letter-spacing:.04em;overflow-wrap:anywhere;user-select:all}
 .lock .check{display:flex;gap:10px;align-items:center;color:var(--ink);margin:8px 0}.check input{width:22px;height:22px;min-height:0;margin:0;flex:none}button:disabled{opacity:.45}
@@ -887,7 +888,8 @@ function payTiles(){const all=duePays(),t=today();
  if(!all.length)return `<p class="hok">Sin pagos pendientes en los próximos 30 días.</p>`;
  return `<div class="htitle"><h2>Por pagar</h2>${all.length>2?`<button class="hmore" data-tab="plan">Ver todos (${all.length})</button>`:""}</div><div class="hgrid two">${all.slice(0,2).map(x=>`<button class="htile" ${x.attr}><span class="${x.date<t?"out":"when"}">${x.date<t?"Venció ":x.date===t?"Hoy, ":""}${shortDay(x.date)}</span><span>${esc(x.name)}</span><b class="n">${money(x.amount)}</b></button>`).join("")}</div>`}
 function accTiles(){return `<div class="htitle"><h2>Tus cuentas</h2></div><div class="hgrid ${[...banks().map(a=>balance(a.id)),...cards().map(debtOf)].some(v=>money(v).length>8)?"two":""}">${banks().map(a=>`<button class="htile" data-a="acc" data-id="${esc(a.id)}"><span class="mut">${esc(a.name)}</span><b class="n">${money(balance(a.id))}</b></button>`).join("")}${cards().map(c=>`<button class="htile" data-a="acc" data-id="${esc(c.id)}"><span class="mut">${esc(c.name)} · deuda</span><b class="n">${money(debtOf(c))}</b></button>`).join("")}<button class="htile add" data-a="newcard">+ Tarjeta</button></div>`}
-const homeHead=()=>{const n=session.name.trim();return `<header><h1>Hola, ${esc(n.charAt(0).toUpperCase()+n.slice(1))}</h1><button class="ib" data-tab="set" aria-label="Ajustes">${icon("gear")}</button></header>`};
+const firstName=n=>{const w=(String(n||"").split("@")[0].split(/[._+\-\s]+/).map(x=>x.replace(/[0-9]/g,"")).find(x=>x.length>1))||"";return w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()};
+const homeHead=()=>{const n=firstName(session.name);return `<header class="hhead"><h1>Hola${n?", "+esc(n):""}</h1><button class="ib" data-tab="set" aria-label="Ajustes">${icon("gear")}</button></header>`};
 
 /* ---------- copia en la nube (Firebase REST) ---------- */
 const FB={key:"AIzaSyAv3fzZ0IuQRz0v-UAh5YFthD3mTfsEhaY",project:"mi-balance-9fd76"};
