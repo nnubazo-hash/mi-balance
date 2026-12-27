@@ -705,7 +705,7 @@ function cardForm(c){
 function payCard(c){const i=cardInfo(c),from=[...banks()].sort((a,b)=>balance(b.id)-balance(a.id))[0];
  txForm(null,{type:"tr",account:from.id,to:c.id,amount:i.statement||i.debt,note:"Pago "+c.name})}
 /* ---------- notificaciones ---------- */
-const PUSH_URL=globalThis.MB_PUSH||"";
+const PUSH_URL=globalThis.MB_PUSH||"https://mi-balance-avisos.nnubazo.workers.dev";
 let pushState="",vapidKey=null,avisoTimer=null;
 const pushable=()=>"serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;
 const u8=t=>unb64(t.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-t.length%4)%4));
