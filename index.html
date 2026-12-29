@@ -675,7 +675,7 @@ function txForm(t,preset){
  const d={type:"out",date:today(),account:S.accounts[0].id,...preset,...t};
  const f=form(t?"Editar movimiento":"Nuevo movimiento",
   seg("type",[["out","Gasto"],["in","Ingreso"],["tr","Transferencia"]],d.type)+(t||preset?"":(()=>{const fq=frequent();return fq.length?`<div class="chips">${fq.map((x,i)=>`<button type="button" class="s" data-fq="${i}">${esc(x.note||x.cat)} ${money(x.amount)}</button>`).join("")}</div>`:""})())+`<div class="big">${F("Monto (USD)",amtIn("amount",d.amount))}</div>`+
-  `<div id="dyn"></div>`+(!t&&d.type==="tr"&&isCard(S.accounts.find(a=>a.id===d.to))?F("Comisión del banco (opcional)",amtIn("fee",S.accounts.find(a=>a.id===d.to).fee||null)):"")+F("Fecha",inp("date",d.date,`type="date" max="${today()}"`))+F("Nota (opcional)",inp("note",d.note||"",'maxlength="80"')),
+  `<div id="dyn"></div>`+(!t?`<div id="feew" style="display:none">${F("Comisión del banco (opcional)",amtIn("fee",null))}</div>`:"")+F("Fecha",inp("date",d.date,`type="date" max="${today()}"`))+F("Nota (opcional)",inp("note",d.note||"",'maxlength="80"')),
   v=>{const amount=positive(v.amount);if(!amount)return "Escribe un monto mayor que cero.";
    if(!v.date)return "Elige una fecha.";if(v.date>today())return "La fecha es futura: anótalo en la pestaña Plan.";
    if(v.type==="tr"&&v.account===v.to)return "Elige dos cuentas distintas.";
@@ -697,6 +697,8 @@ function txForm(t,preset){
  const guess=()=>{const note=f.elements.note?.value??d.note,m=(f.elements.date?.value||d.date).slice(0,7),p=subs.find(p=>subMatch({type:"out",note},p)&&!subTx(p,m));return p?.id||""};
  const subBox=()=>subs.length&&(!d.planId||cur)?F("¿Es de una suscripción?",`<select name="sub">${opts([["","No"],...subs.map(p=>[p.id,p.name])],cur?cur.id:t?"":guess())}</select>`):"";
  f.querySelector(".seg").onchange=dyn;dyn();
+ let feeFor=null;const feeSync=()=>{const w=f.querySelector("#feew");if(!w)return;const c=f.elements.type.value==="tr"?S.accounts.find(a=>a.id===f.elements.to?.value):null,on=!!c&&isCard(c);w.style.display=on?"":"none";if(on&&feeFor!==c.id){feeFor=c.id;f.elements.fee.value=c.fee?nf.format(c.fee/100):""}};
+ f.addEventListener("change",feeSync);f.addEventListener("click",()=>queueMicrotask(feeSync));feeSync();
  f.addEventListener("change",e=>{if(e.target.name==="sub")picked=true});
  f.addEventListener("input",e=>{if(e.target.name==="note"&&!t&&!d.planId&&!picked&&f.elements.sub)f.elements.sub.value=guess()});
  const fq=frequent();f.querySelectorAll("[data-fq]").forEach(b=>b.onclick=()=>{const x=fq[b.dataset.fq];Object.assign(d,{type:x.type,cat:x.cat,account:x.account});f.elements.type.value=x.type;f.elements.amount.value=nf.format(x.amount/100);f.elements.note.value=x.note;dyn()});
