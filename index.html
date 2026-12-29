@@ -186,6 +186,31 @@ details.sec[open]{padding-bottom:12px}
 details.sec .card{border-radius:0;border:0;padding:0;background:none;margin:0 0 8px}
 details.sec .card.list{padding:0}
 details.sec .card+.card{border-top:1px solid var(--line);padding-top:12px}
+#dn{position:fixed;inset:0;z-index:999;overflow:hidden;touch-action:none;cursor:pointer}
+#dn .bg{position:absolute;inset:0}
+#dn .bg svg{width:100%;height:100%}
+#dn .day{background:linear-gradient(180deg,#f4efe9,#cfc8c1 55%,#8f8984)}
+#dn .night{background:linear-gradient(180deg,#151312,#0c0b0b 55%,#050505)}
+#dn .cap{--run:66px;position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);width:262px;height:92px;border-radius:46px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.55);box-shadow:inset 0 0 22px rgba(255,255,255,.35),0 18px 40px rgba(0,0,0,.28)}
+#dn.isn .cap{background:rgba(255,255,255,.035);border-color:rgba(255,255,255,.1);box-shadow:inset 0 0 18px rgba(255,255,255,.05),0 18px 40px rgba(0,0,0,.6)}
+#dn .lb{position:absolute;top:50%;transform:translateY(-50%);font:500 29px Outfit,Inter,sans-serif}
+#dn .lb.l{right:30px;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.25)}
+#dn .lb.d{left:22px;color:#b9b6b3}
+#dn .kn{position:absolute;left:50%;top:50%;width:128px;height:148px;border-radius:56px;background:linear-gradient(160deg,rgba(255,255,255,.5),rgba(255,255,255,.08) 45%,rgba(60,55,52,.34));border:1.5px solid rgba(255,255,255,.75);box-shadow:inset 0 12px 16px -8px rgba(255,255,255,.75),inset 0 -14px 20px -10px rgba(255,255,255,.4),0 22px 34px rgba(0,0,0,.32);display:grid;place-items:center;will-change:transform}
+#dn.isn .kn{background:linear-gradient(160deg,rgba(255,255,255,.13),rgba(30,28,27,.9) 45%,rgba(120,90,65,.2));border-color:rgba(255,255,255,.2);box-shadow:inset 0 12px 16px -10px rgba(255,255,255,.3),inset 0 -12px 18px -10px rgba(255,200,140,.35),0 22px 34px rgba(0,0,0,.65)}
+#dn .kn svg{width:128px;height:128px;filter:drop-shadow(0 0 7px rgba(255,255,255,.45))}
+.dn{display:flex;flex-direction:column;align-items:center;gap:14px;padding:8px 0 4px}
+.dnsw{position:relative;width:220px;height:76px;border-radius:38px;padding:0;background:linear-gradient(180deg,#d9d4cf,#aaa4a0);border:1px solid #fff9;box-shadow:inset 0 2px 10px rgba(0,0,0,.18)}
+.dnsw .kn{position:absolute;top:5px;left:5px;width:64px;height:64px;border-radius:27px;display:grid;place-items:center;color:#fff;background:linear-gradient(160deg,#fff9,#ffffff1f 50%,#3c373455);border:1px solid #fffc;box-shadow:inset 0 6px 9px -5px #fff,0 8px 14px rgba(0,0,0,.25)}
+.dnsw .kn svg.i{width:30px;height:30px;margin:0;filter:drop-shadow(0 0 5px #fff)}
+.dnsw .lb{position:absolute;right:38px;top:50%;transform:translateY(-50%);font:500 24px Outfit,Inter,sans-serif;color:#fff;text-shadow:0 1px 6px #0004}
+.dnsw[aria-checked=true]{background:linear-gradient(180deg,#0d0c0c,#211e1d);border-color:#ffffff24}
+.dnsw[aria-checked=true] .kn{left:auto;right:5px;background:linear-gradient(160deg,#ffffff24,#1e1c1b 50%,#785a4144);border-color:#ffffff38;box-shadow:inset 0 -6px 9px -5px #ffc88c66,0 8px 14px #000a}
+.dnsw[aria-checked=true] .lb{right:auto;left:36px;color:#b9b6b3}
+.dn button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#dn .st{position:absolute;width:4px;height:4px;border-radius:50%;background:#ffe3bd;box-shadow:0 0 8px 1px #e9b98a;transform:scale(0)}
+.dnsw{transition:transform .35s cubic-bezier(.34,1.8,.5,1)}
+.dnsw:active{transform:scale(.93,.9)}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -441,7 +466,7 @@ goals(){return `${head("Metas")}<p class="mut">Lo apartado sigue en tus cuentas,
  ${S.goals.length?S.goals.map(g=>{const n=need(g),pc=Math.min(100,g.target?g.saved/g.target*100:0);return `<div class="card"><div class="gh">${ring(pc)}<div><b>${icon(g.emergency?"shield":/viaje|vacac/i.test(g.name)?"plane":/casa|vivienda/i.test(g.name)?"house":/carro|auto|moto/i.test(g.name)?"car":"target")} ${esc(g.name)}</b><div><span class="n">${money(g.saved)}</span> <span class="mut">de ${money(g.target)}</span></div><div class="mut">${g.saved>=g.target?"¡Meta cumplida!":n?(n.late?`Fecha vencida: faltan ${money(n.amt)}`:`${money(n.amt)} al mes durante ${n.n} ${n.n===1?"mes":"meses"}`):"Sin fecha límite"}</div></div></div>${goalMonth(g)}<div class="btns"><button class="s" data-a="add" data-id="${esc(g.id)}">${icon("swap")}Apartar o retirar</button><button class="s" data-a="goal" data-id="${esc(g.id)}">${icon("edit")}Editar</button></div></div>`}).join(""):`<div class="card empty"><p class="mut">Aún no tienes metas.</p></div>`}
  <div class="btns"><button class="p wide" data-a="newgoal">${icon("plus")}Nueva meta</button>${S.goals.some(g=>g.emergency)?"":`<button class="wide" data-a="newemg">${icon("shield")}Crear fondo de emergencia</button>`}</div>`},
 set(){return `${head("Ajustes")}${h2("shield","Tu cuenta")}<div class="card"><b>${esc(session.name)}</b><div class="mut">${session.c?esc(cloudState.msg||"Sincronizando con la nube…"):"Datos cifrados solo en este equipo. Si borras la app, se pierden."}</div>
- <div class="btns">${!CLOUD?"":session.c?`<button class="wide" data-a="sync">Sincronizar ahora</button>`:`<button class="p wide" data-a="link">Activar copia en la nube</button>`}<button class="wide" data-a="logout">Cerrar sesión</button><p class="mut">La sesión queda abierta en este equipo hasta que toques «Cerrar sesión».</p><button class="wide" data-a="passwd">Cambiar contraseña</button><button class="wide" data-a="newcode">Crear nueva clave de recuperación</button><button class="d wide" data-a="deluser">Eliminar este usuario</button></div></div>${payCardSet()}${quickCard()}${pushCard()}${h2("sun","Apariencia")}<div class="sw">${[["auto","Automático","gear"],["light","Claro","sun"],["dark","Negro","moon"]].map(([k,n,ic])=>`<button data-a="mode" data-p="${k}" class="${mode===k?"on":""}">${icon(ic)}${n}</button>`).join("")}</div>
+ <div class="btns">${!CLOUD?"":session.c?`<button class="wide" data-a="sync">Sincronizar ahora</button>`:`<button class="p wide" data-a="link">Activar copia en la nube</button>`}<button class="wide" data-a="logout">Cerrar sesión</button><p class="mut">La sesión queda abierta en este equipo hasta que toques «Cerrar sesión».</p><button class="wide" data-a="passwd">Cambiar contraseña</button><button class="wide" data-a="newcode">Crear nueva clave de recuperación</button><button class="d wide" data-a="deluser">Eliminar este usuario</button></div></div>${payCardSet()}${quickCard()}${pushCard()}${h2("sun","Apariencia")}<div class="card">${dnSwitch()}</div>
  ${cardsSection()}${h2("wallet","Cuentas")}${list(banks(),a=>`<div class="row" data-a="acc" data-id="${esc(a.id)}" role="button" tabindex="0">${av(/banco|cooperativa|ahorro/i.test(a.name)?"bank":/efectivo/i.test(a.name)?"money":"wallet")}<div class="t"><strong>${esc(a.name)}</strong><span class="mut">Saldo inicial ${money(a.initial)}</span></div>${icon("right")}</div>`,"")}<button class="wide" data-a="newacc">${icon("plus")}Añadir cuenta</button>
  ${h2("tag","Categorías")}<p class="mut">Toca una categoría para cambiar su icono o eliminarla.</p>${["out","in"].map(t=>`<div class="card"><b>${t==="out"?"Gastos":"Ingresos"}</b><div class="chips">${S.cats[t].map((c,i)=>`<button class="s" data-a="editcat" data-t="${t}" data-i="${i}">${icon(ci(c))} ${esc(c)}</button>`).join("")}<button class="s" data-a="newcat" data-t="${t}">+ Añadir</button></div></div>`).join("")}
  ${h2("shield","Respaldo")}<div class="card">El respaldo sale cifrado con tu contraseña. El CSV para Excel no va cifrado.${session.c?"<br>Tus datos también se guardan cifrados en la nube.":""}<div class="mut">Último respaldo: ${S.backup?fmtD(S.backup):"nunca"}</div>
@@ -463,6 +488,71 @@ function fold(){for(const h of [...$("#app").querySelectorAll(":scope>h2")]){
  const t=h.textContent.trim(),d=document.createElement("details"),sm=document.createElement("summary");d.className="sec";d.open=openSec.has(t);sm.textContent=t;d.append(sm);
  let n=h.nextSibling;h.replaceWith(d);while(n&&n.nodeName!=="H2"){const nx=n.nextSibling;d.append(n);n=nx}
  d.addEventListener("toggle",()=>{d.open?openSec.add(t):openSec.delete(t)})}}
+/* ---------- interruptor de día y noche con eclipse ---------- */
+const DN_END=2300;
+const dnEase=x=>x<0?0:x>1?1:x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const dnSeg=(t,a,b)=>dnEase((t-a)/(b-a));
+const dnMix=(a,b,k)=>a+(b-a)*k;
+const dnSpring=(t,a,b)=>{const x=(t-a)/(b-a);return x<=0?0:x>=1?1:1-Math.exp(-5.2*x)*Math.cos(10.5*x)*(1-x*x)};
+const dnBump=(t,a,b)=>{const x=(t-a)/(b-a);return x<=0||x>=1?0:Math.sin(Math.PI*x)};
+const dnWob=(t,a,len=520)=>{const x=(t-a)/len;return x<=0||x>=1?0:Math.sin(x*Math.PI*5)*Math.pow(1-x,2)};
+const dnStreaks=c=>`<svg viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="${c}" stroke-linecap="round"><g style="filter:blur(14px)" opacity=".75"><path d="M-40 150C70 330 190 330 430 190" stroke-width="30"/><path d="M-60 720C80 560 210 470 440 420" stroke-width="38"/></g><g opacity=".9"><path d="M-40 162C70 342 190 342 430 202" stroke-width="1.6"/><path d="M-60 700C80 540 210 450 440 400" stroke-width="1.6"/></g></g></svg>`;
+const dnRays=[0,45,90,135,180,225,270,315].map(a=>`<line x1="80" y1="${80-28}" x2="80" y2="${80-36}" transform="rotate(${a} 80 80)"/>`).join("");
+function dnOverlay(toDark){
+ const el=document.createElement("div");el.id="dn";el.setAttribute("aria-hidden","true");
+ el.innerHTML=`<div class="bg day">${dnStreaks("#fff")}</div><div class="bg night">${dnStreaks("#e9b98a")}${Array.from({length:22},(_,i)=>`<i class="st" style="left:${(i*47+9)%97}%;top:${(i*29+5)%88}%"></i>`).join("")}</div>
+ <div class="cap"><span class="lb l">Claro</span><span class="lb d">Oscuro</span>
+ <div class="kn"><svg viewBox="0 0 160 160"><defs><radialGradient id="dnG"><stop offset="0" stop-color="#ffd9a0" stop-opacity="0"/><stop offset=".36" stop-color="#ffd9a0" stop-opacity=".95"/><stop offset=".5" stop-color="#e79a4b" stop-opacity=".45"/><stop offset="1" stop-color="#e79a4b" stop-opacity="0"/></radialGradient><radialGradient id="dnF"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#ffd9a0" stop-opacity="0"/></radialGradient><mask id="dnM"><rect width="160" height="160" fill="#fff"/><circle class="bite" r="21" fill="#000"/></mask></defs>
+ <circle class="cor" cx="80" cy="80" r="62" fill="url(#dnG)"/><g class="rays" stroke="#fff" stroke-width="4.5" stroke-linecap="round">${dnRays}</g><circle cx="80" cy="80" r="21.5" fill="#fff" mask="url(#dnM)"/><circle class="core" cx="80" cy="80" r="20.5" fill="#0c0a09"/><circle class="rim" cx="80" cy="80" r="21.5" fill="none" stroke="#ffe3b5" stroke-width="1.6"/><g class="fl" transform="translate(95 65)"><circle r="11" fill="url(#dnF)"/><path d="M-20 20L20-20" stroke="#fff5e0" stroke-width="1" stroke-linecap="round"/></g></svg></div></div>`;
+ const q=s=>el.querySelector(s),night=q(".night"),cap=q(".cap"),kn=q(".kn"),bite=q(".bite"),rays=q(".rays"),cor=q(".cor"),rim=q(".rim"),fl=q(".fl"),core=q(".core"),waves=[...el.querySelectorAll(".bg svg")],stars=[...el.querySelectorAll(".st")],L=q(".lb.l"),D=q(".lb.d");
+ el.frame=t=>{
+  const k=toDark?1:-1;
+  el.style.opacity=Math.min(dnSeg(t,0,220),1-dnSeg(t,2040,DN_END));
+  const go=dnSeg(t,620,1400),d=toDark?go:1-go;            // 0 = día, 1 = noche
+  night.style.opacity=d;el.classList.toggle("isn",d>.5);
+  const pos=u=>{const i=dnSpring(u,170,760),o=dnSpring(u,1600,2150);return {x:dnMix(dnMix(-k,0,i),k,o),g:i-o}};
+  const P=pos(t),v=(pos(t+16).x-pos(t-16).x)/.032*.001;       // velocidad: estira el vidrio
+  const st=Math.min(.42,Math.abs(v)*.13),w=dnWob(t,520)+dnWob(t,1960,340),pop=dnBump(t,1120,1420);
+  const sx=(1+.14*P.g+st+.09*w+.1*pop)*(1-.1*dnBump(t,0,200)),sy=(1+.14*P.g-st*.55-.09*w+.1*pop)*(1-.1*dnBump(t,0,200));
+  kn.style.transform=`translate(-50%,-50%) translateX(calc(var(--run)*${P.x})) rotate(${v*2.2}deg) scale(${sx},${sy})`;
+  kn.style.borderRadius=`${56-26*st+10*w}px ${56+14*st-10*w}px ${56-26*st+10*w}px ${56+14*st-10*w}px`;
+  cap.style.transform=`translate(-50%,-50%) translateX(${v*5}px) scale(${1+st*.16+.04*w+.05*pop},${1-st*.1-.04*w+.05*pop})`;
+  const inL=dnSpring(t,1780,2250),outL=1-dnSeg(t,170,430);
+  const start=toDark?L:D,end=toDark?D:L;
+  start.style.opacity=outL;start.style.transform=`translateY(-50%) translateX(${k*(1-outL)*46}px) scale(${.8+.2*outL})`;
+  end.style.opacity=Math.min(1,inL*1.4);end.style.transform=`translateY(-50%) translateX(${-k*(1-inL)*56}px) scale(${.7+.3*inL})`;
+  waves.forEach((w2,i)=>w2.style.transform=`translate(${Math.sin(t/520+i)*26-13}px,${k*(go-.5)*70+Math.cos(t/430+i)*12}px) scale(${1.3+.08*pop}) rotate(${k*(go-.5)*7}deg)`);
+  stars.forEach((e2,i)=>{const s2=dnSpring(t,700+i*28,1250+i*28);e2.style.transform=`scale(${s2*(.6+.55*Math.abs(Math.sin(t/190+i)))})`});
+  // el disco negro cruza el sol: lleno -> eclipse total -> luna creciente (o al revés)
+  const sun=[-52,30],moon=[11,-8],a=toDark?sun:moon,b=toDark?moon:sun;
+  const p1=dnSeg(t,520,1020),p2=dnSeg(t,1340,1760);
+  const bx=dnMix(dnMix(a[0],0,p1),b[0],p2),by=dnMix(dnMix(a[1],0,p1),b[1],p2);
+  bite.setAttribute("cx",80+bx);bite.setAttribute("cy",80+by);
+  const dist=Math.hypot(bx,by),total=Math.max(0,1-dist/11);
+  cor.style.opacity=total;rim.style.opacity=total;core.style.opacity=total;
+  cor.setAttribute("r",54+10*total);
+  fl.style.opacity=dnBump(t,900,1500);
+  const ry=Math.max(0,Math.min(1,(dist-28)/24));rays.style.opacity=ry;
+  rays.setAttribute("transform",`translate(80 80) rotate(${k*t*.16}) scale(${.55+.45*ry+.18*dnBump(t,170,620)}) translate(-80 -80)`);
+  cor.setAttribute("r",(54+10*total)*(1+.16*pop+.05*total*Math.sin(t/70)));
+  const an=-.8+dnSeg(t,900,1500)*2.4;fl.setAttribute("transform",`translate(${80+Math.cos(an)*21.5*k} ${80+Math.sin(an)*21.5}) rotate(${an*60}) scale(${.6+.9*dnBump(t,900,1500)})`);
+ };
+ el.frame(0);return el}
+let dnBusy=false;
+function setTheme(p){
+ if(dnBusy)return;
+ const sys=()=>(document.documentElement.dataset.theme||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));
+ const now=document.documentElement.dataset.mode,next=p==="auto"?sys():p;
+ const apply=()=>{mode=p;try{localStorage.setItem(KEY+".mode",mode)}catch(x){}render()};
+ if(next===now||matchMedia("(prefers-reduced-motion: reduce)").matches)return apply();
+ dnBusy=true;const el=dnOverlay(next==="dark");document.body.append(el);
+ let done=false,applied=false,t0;
+ const sw=()=>{if(!applied){applied=true;apply()}};
+ const end=()=>{if(done)return;done=true;sw();el.remove();dnBusy=false};
+ const step=ts=>{if(done)return;t0??=ts;const t=ts-t0;el.frame(t);if(t>900)sw();t<DN_END?requestAnimationFrame(step):end()};
+ el.addEventListener("click",end);requestAnimationFrame(step);setTimeout(end,DN_END+1500)}
+function dnSwitch(){const dk=document.documentElement.dataset.mode==="dark",au=mode==="auto";
+ return `<div class="dn"><button class="dnsw" data-a="theme" data-p="${dk?"light":"dark"}" role="switch" aria-checked="${dk}" aria-label="Modo oscuro"><span class="kn">${icon(dk?"moon":"sun")}</span><span class="lb">${dk?"Oscuro":"Claro"}</span></button><button class="s" data-a="theme" data-p="auto" aria-pressed="${au}">Automático, como el iPhone</button></div>`}
 function render(){
  if(session){if(!loadError&&!pendingCode&&!$("#dlg").open&&autoPay()){record();queueSync()}remember();queueAvisos()}
  if(!session){document.documentElement.dataset.mode=mode==="auto"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):mode;renderLock();return}
@@ -621,7 +711,7 @@ document.addEventListener("click",async e=>{
  else if(a==="deluser")form("Eliminar usuario",`<p>Se borrarán “${esc(session.name)}” y todos sus datos ${session.c?"en la nube y en este equipo":"en este equipo"}. No se puede deshacer.</p>`+F("Tu contraseña",inp("pass","",'type="password"')),
   async v=>{const id=session.id;try{await rawByPass(session,v.pass)}catch(x){return "Contraseña incorrecta."}
    if(session.c){try{await deleteCloud(v.pass)}catch(x){return cloudMsg(x)}}await chain;putUsers(users().filter(x=>x.id!==id));lock()},null,"Eliminar");
- else if(a==="mode"){mode=el.dataset.p;try{localStorage.setItem(KEY+".mode",mode)}catch(x){}render()}
+ else if(a==="theme")setTheme(el.dataset.p);else if(a==="mode"){mode=el.dataset.p;try{localStorage.setItem(KEY+".mode",mode)}catch(x){}render()}
  else if(a==="prev"||a==="next"){month=mStr(mIdx(month)+(a==="next"?1:-1));day=null;render()}
  else if(a==="list"||a==="cal"){view=a;render()}
  else if(a==="day"){day=el.dataset.d;render()}
